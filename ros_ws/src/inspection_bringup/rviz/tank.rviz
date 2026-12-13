@@ -1,0 +1,56 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options:
+    Fixed Frame: world
+    Background Color: 34; 42; 53
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/RobotModel
+      Name: Tank
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /tank_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/RobotModel
+      Name: Inspector
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/PointCloud2
+      Name: LiDAR
+      Enabled: false
+      Color Transformer: FlatColor
+      Color: 102; 220; 245
+      Style: Points
+      Size (Pixels): 2
+      Topic:
+        Value: /livox/lidar
+        Reliability Policy: Best Effort
+    - Class: rviz_default_plugins/Image
+      Name: Camera
+      Enabled: true
+      Topic:
+        Value: /camera/color/image_raw
+        Reliability Policy: Best Effort
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 5.0
+      Pitch: 0.32
+      Yaw: 4.15
+      Focal Point: {X: 1.7, Y: 0, Z: -0.55}
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1200
+  Height: 780

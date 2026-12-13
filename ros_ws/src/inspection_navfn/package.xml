@@ -1,0 +1,10 @@
+<package format="3">
+  <name>inspection_navfn</name>
+  <version>0.1.0</version>
+  <description>Small C interface to the installed Nav2 planner.</description>
+  <maintainer email="67011698@kmitl.ac.th">Lucky</maintainer>
+  <license>TODO: License declaration</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>nav2_navfn_planner</depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>
