@@ -1,8 +1,8 @@
 # Task 1 • Pressure vessel inspection
 
 ROS 2 Jazzy simulation and study reference. Start with the [workspace guide](ros_ws/README.md).
-The [evaluation](ros_ws/results/metrics.json), [report](ros_ws/results/task1.pdf) and
-[accelerated demonstration](ros_ws/results/demo.mp4) use synthetic data only.
+The synthetic [evaluation](ros_ws/results/metrics.json), [report](ros_ws/results/task1.pdf) and
+[accelerated demonstration](ros_ws/results/demo.mp4) cover four simulated drives. The report also includes a separate [HERO camera check](ros_ws/results/hero_metrics.json).
 
 From this directory on the configured Jazzy machine:
 

@@ -8,9 +8,20 @@ import numpy as np
 from .motion import RADIUS
 from .navigation import LONG, RING
 from .optics import CAMERA_RADIUS, CX, CY, FOCAL
+from .ridge import fit
 
 
 def welds(depth):
+    """Convert camera ridge centres into correction distances for the simulated mount."""
+    offsets = {}
+    for mode, axis, centre in [(LONG, 'vertical', CX), (RING, 'horizontal', CY)]:
+        ridge = fit(depth, axis)
+        if ridge is not None:
+            offsets[mode] = (centre-ridge.centre)*.071/FOCAL
+    return offsets
+
+
+def old_welds(depth):
     # The steel bows away from the image centre. Remove its predicted curvature.
     cols = (np.arange(depth.shape[1])-CX)/FOCAL
     r = CAMERA_RADIUS

@@ -6,3 +6,6 @@ __pycache__/
 *.egg-info/
 *.pyc
 *.blend[0-9]*
+
+.hero-deps/
+hero-output/

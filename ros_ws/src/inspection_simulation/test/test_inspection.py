@@ -100,3 +100,36 @@ def test_inspector(tmp_path):
     assert np.array_equal(again.get_frame(again.records[0])[0], rgb)
     with again.export().open() as stream:
         assert [row['status'] for row in csv.DictReader(stream)] == ['corrected', 'added']
+
+
+def test_tilted_weld():
+    from inspection_simulation.ridge import detect
+    y, x = np.indices((480, 640))
+    tilted = (680 + y*.25 + x*.04).astype('uint16')
+    assert detect(tilted) is None
+    tilted[np.abs(x-(350+.12*(y-240))) < 23] -= 23
+    tilted[:, :95] = 0
+    tilted[100:170, 310:410] = 0
+    for z in [tilted, tilted.astype('f')*.0001]:
+        assert detect(z).centre == pytest.approx(350, abs=4)
+        assert detect(z.T).axis == 'horizontal'
+        assert detect(z).slope == pytest.approx(.12, abs=.02)
+    tilted[130:410] = 0
+    assert detect(tilted) is None
+
+
+def test_tape_distinct_from_thin_cracks():
+    from inspection_simulation.ridge import marker
+    image = np.full((480, 640, 3), 130, dtype=np.uint8)
+    image[180:183, 180:360] = 10
+    assert marker(image) is None
+    image[185:265, 200:410] = 30
+    assert marker(image) is not None
+
+
+def test_marker_persistence():
+    from inspection_simulation.ridge import repeated
+    box = (200, 80, 170, 76)
+    assert not repeated(None, box)
+    assert not repeated(box, (70, 330, 120, 68))
+    assert repeated(box, (195, 114, 180, 73))

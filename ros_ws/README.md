@@ -102,3 +102,25 @@ The replay runs locally at fixed timesteps without ROS transport. It renders the
 The estimator uses the given cylindrical dimensions and assumes planar caps, a camera facing the wall and motion parallel to the tank axis or sideways with fixed body heading. The position of the manhole and nominal seam starting coordinates are part of the simulated facility plan. The live scan builds a 5 cm voxel map while the robot localizes. This is model-assisted mapping, without arbitrary-shape SLAM or loop closure. The planner uses the facility plan, so unknown obstacles are outside this version.
 
 The four steer and drive joints use a common crab direction. Yaw commands are ignored. There is no suspension, magnetic physics or end-cap travel. The simulator stops at conservative keep-outs. The LiDAR samples a cylinder and flat caps without welds or self-occlusion. The RGB-D model uses raised weld profiles, projected STL triangles and brightness falloff. Sensor timing and calibration are illustrative. A dark-line detector is evaluated only on synthetic steel. No ROS bag, training, real crack testing or hardware benchmark is included.
+
+## Real HERO camera recordings
+
+The simulator and real-data replay share the raised-weld detector in `ridge.py`. It tests each row relative to the steel on both sides of the weld. It fits a line through consistent responses, rejecting gaps and large depth jumps. It checks both orientations. Only the simulation converts image offsets into motion. The real data has a different camera mount and the SQLite bags lack steering/drive encoders.
+
+The following commands assume a sourced ROS workspace and the current working directory `ros_ws`. ROS 2 deserializes camera images from the SQLite bag. Pass a single DB3, a folder containing DB3 files, the stored HERO ZIP, or its growing .part file. A partial ZIP reader processes only whole members already present at startup and never modifies the archive. It expects the specific uncompressed ZIP64 layout from SharePoint. Only read trusted recordings. ZIP reads use optional APSW, installed locally in .hero-deps on this machine. For an extracted DB3 the standard SQLite module suffices.
+
+```bash
+# Only on a fresh machine for direct ZIP access
+python3 -m pip install --target .hero-deps apsw==3.55.0.0
+
+export PYTHONPATH="$PWD/.hero-deps:$PYTHONPATH"
+python3 tools/hero_replay.py ~/Downloads/HERO_MAP.zip --stride 1 --markers
+python3 tools/score_hero.py
+python3 tools/report.py
+```
+
+For an active download replace the ZIP path with `~/Downloads/HERO_MAP*zip.part`. Run again as new members finish. Use `--only cirdefect1 --stride 1 --markers --video` for a local side-by-side MP4 with the RGB marker and depth line overlays. The video shows matched frames at 24 fps for review. Add `--ros` to send the side-by-side image to /hero/preview and JSON measurements to /hero/weld. The replay never publishes movement commands. Exact camera header timestamps pair RGB and depth, including a two-frame search on either side. Only the depth panel receives the fitted line because image registration has not been verified.
+
+Per-frame CSVs, images and videos in hero-output stay local. The line's centre is measured in pixels at the middle row (vertical) or column (horizontal). The fraction of inlier rows is a support measure. The number of lines returned is an availability statistic. Ground-truth labels are absent. The small cir3_reference.csv contains visual estimates made from 20 evenly spaced depth views before comparing the detector output. It does not establish real-world crack accuracy. The marker finder screens for broad dark tape and requires two overlapping consecutive hits. Its frame counts cannot be interpreted as distinct defects. A separate synthetic crack detector still handles the simulator.
+
+When comparing against the old detector the replay assumes 0.1 mm per integer count and resizes to 320 × 240. The native depth scale has not been independently calibrated. The updated detector uses relative profiles, so the real replay has no dependency on this conversion. At present the real recordings are used for camera processing only. The Livox driver-specific messages are not fed into the simulated map or localization score.

@@ -39,7 +39,7 @@ plt.close(fig)
 for font, file in [('D','DejaVuSans'), ('B','DejaVuSans-Bold')]:
     pdfmetrics.registerFont(TTFont(font, '/usr/share/fonts/truetype/dejavu/'+file+'.ttf'))
 pdf = Canvas(str(out/'task1.pdf'), pagesize=(595,842))
-pdf.setTitle('Task 1 | Pressure vessel inspection • Synthetic evaluation')
+pdf.setTitle('Task 1 | Pressure vessel inspection • Simulation and camera replay')
 
 
 def text(x, y, value, size=10, font='D', color=ink):
@@ -54,8 +54,8 @@ def page(i, title):
     text(42, 85, title, 22, 'B')
     pdf.setStrokeColor(HexColor('#bed3d6'))
     pdf.line(42, 50, 553, 50)
-    text(42, 814, 'Synthetic evaluation     /     Reference implementation', 8.5, 'D', muted)
-    text(516, 814, f'{i} / 4', 9, 'B', teal)
+    text(42, 814, 'Task 1     /     Reference implementation', 8.5, 'D', muted)
+    text(516, 814, f'{i} / 5', 9, 'B', teal)
 
 
 def paragraph(y, body, size=10.5):
@@ -89,7 +89,7 @@ def finish(y):
 
 
 page(1, 'Mapping a closed steel cylinder')
-y = paragraph(116, 'Task 1 only. A simulated magnetic robot maps the tank, drives around an opening, follows two welds and returns to a saved crack. All results use synthetic sensor measurements. The external dataset was excluded.')
+y = paragraph(116, 'Task 1 only. A simulated magnetic robot maps the tank, drives around an opening, follows two welds and returns to a saved crack. Pages 1–4 cover synthetic tests. Page 5 separately evaluates real HERO camera recordings.')
 pdf.drawImage(str(root.parent/'robot_preview.png'), 42, 842-408, 390, 244)
 text(444, 213, '6.0 m', 16, 'B', teal)
 text(444, 229, 'Tank depth', 9)
@@ -137,6 +137,27 @@ y = block(y, 'Detector and measurement', 'An OpenCV connected-component detector
 y = block(y, 'What was counted', 'The two weld drives share one scoring pool. Views within 50 mm are merged, preferring fully visible traces. Each candidate can match one unused reference within 30 mm. All 12 synthetic cracks count toward recall, including unobserved defects. Errors use matched pairs before review. The missed crack at X ≈ 0.44 m lies ahead of the front cap but behind the first useful length-weld camera footprint. A reverse-facing camera or another pass could improve coverage.')
 y = block(y, 'Human decision and revisit', 'The inspector selects a saved image, accepts or rejects the detection, redraws the trace, or adds a missed crack. Confirmed records export to CSV with XYZ, length, image, time and status. Revisit offsets the robot goal so the camera returns to the defect. A separate run returned to the detection near X = 0.98 m. The replay leaves detections pending and makes no claim of human validation.')
 y = block(y, 'Expected failure modes', 'Glare may hide dark defects. Shadows, scratches and soot can mimic cracks. A single principal axis also loses branching detail. Test on held-out vessels under varied lighting, record rejected regions as hard negatives and use corrected traces as segmentation labels. Split by vessel before training. Thin cracks, marker localization and real defect detection require separate validation.')
-y = block(y, 'References and reproducibility', 'Task 1 of the VISTEC navigation internship brief. N. Chitsiriparat et al., “Automated Weld Seam Detection and 3D Map Integration for Industrial Vessel Inspection Using Depth Cameras and 3D LiDAR,” IROS 2026, DOI 10.1109/IROS61738.2026.11776559. The reported scores here come from tools/evaluate.py and results/metrics.json. This prototype uses geometric fusion and a synthetic detector.')
+y = block(y, 'References and reproducibility', 'Task 1 of the VISTEC navigation internship brief. N. Chitsiriparat et al., “Automated Weld Seam Detection and 3D Map Integration for Industrial Vessel Inspection Using Depth Cameras and 3D LiDAR,” IROS 2026, DOI 10.1109/IROS61738.2026.11776559. The reported scores here come from tools/evaluate.py and results/metrics.json. The weld detector uses normalized local depth contrast and a consensus line fit.')
+finish(y)
+
+real = json.loads((out/'hero_metrics.json').read_text())
+page(5, 'Real camera replay')
+y = paragraph(116, 'VISTEC HERO_MAP recordings provide 640 × 480 BGR images and unsigned 16-bit depth. Camera header timestamps pair the streams. This evaluation replays images offline. No commands are sent to a robot. The navigation and crack results on earlier pages remain simulation-only.')
+y = block(y, 'Adapting to shiny, tilted steel', 'In the real images, highlights obscure parts of the weld and the wall depth varies across the frame. The revised detector samples 21 cross-sections, comparing the centre against steel on either side. It rejects zero returns, large jumps and weak ridges. At least nine consistent centres spanning 32% of the image are needed for a line fit. The system checks both image axes.')
+rows = [['Recording', 'Frames', 'Previous fit', 'New fit', 'New rate']]
+for name in ('cir1', 'cir2', 'cir3', 'cirdefect1'):
+    if name not in real:
+        continue
+    r = real[name]
+    rows.append([name, r['total'], r['old_vertical'], r['vertical'],
+                 f"{100*r['vertical']/r['total']:.1f}%"])
+y = table(y-4, [123, 94, 103, 93, 98], rows)
+y = paragraph(y, 'Counts show frames with a vertical line estimate. They measure output availability. The previous detector required a 320 × 240 input and a provisional depth scale of 0.1 mm/count. The revised fit works in relative depth units. The comparison depends on that unverified baseline scale.', 10)
+check = real['spot_check']
+y = block(y, 'Independent visual check on cir3', f"After development on cir1 and cir2, an AI assistant visually marked 20 evenly spaced depth views of cir3 before comparing predictions. One ambiguous view was excluded. The algorithm returned a line in {check['detected']} of {check['visible']} visible cases and in {check['false']} of {check['absent']} apparent absences. Mean absolute centre discrepancy was {check['mean_px']:.1f} px, with a maximum of {check['maximum_px']:.1f} px. These rough estimates lack independent expert verification.")
+if 'cirdefect1' in real:
+    r = real['cirdefect1']
+    y = block(y, 'Marker review and limits', f"In cirdefect1, {r['marker_frames']} RGB frames contained dark rectangular candidates. Requiring overlap with the previous frame retained {r['persistent']} frames. One target may occur in many frames. Cables and shadows can look similar. No verified crack labels were supplied with these streams. Real crack precision, recall, metric size and global position remain unmeasured.")
+y = paragraph(y, 'Reproduction files   /   tools/hero_replay.py, tools/score_hero.py, validation/cir3_reference.csv and results/hero_metrics.json. Raw imagery stays outside the repository.', 9)
 finish(y)
 pdf.save()

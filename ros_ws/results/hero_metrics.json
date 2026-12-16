@@ -1,0 +1,47 @@
+{
+  "cir1": {
+    "total": 2400,
+    "fitted": 1930,
+    "vertical": 1930,
+    "old_vertical": 255,
+    "marker_frames": 1,
+    "persistent": 0,
+    "paired": 2400
+  },
+  "cir2": {
+    "total": 2568,
+    "fitted": 2152,
+    "vertical": 2152,
+    "old_vertical": 115,
+    "marker_frames": 3,
+    "persistent": 0,
+    "paired": 2568
+  },
+  "cir3": {
+    "total": 2788,
+    "fitted": 2229,
+    "vertical": 2229,
+    "old_vertical": 179,
+    "marker_frames": 1,
+    "persistent": 0,
+    "paired": 2788
+  },
+  "spot_check": {
+    "visible": 16,
+    "detected": 16,
+    "absent": 3,
+    "false": 0,
+    "excluded": 1,
+    "mean_px": 4.0914981342374315,
+    "maximum_px": 12.82147702625366
+  },
+  "cirdefect1": {
+    "total": 1239,
+    "fitted": 1089,
+    "vertical": 1089,
+    "old_vertical": 58,
+    "marker_frames": 56,
+    "persistent": 50,
+    "paired": 1239
+  }
+}
