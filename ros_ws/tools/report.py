@@ -154,8 +154,10 @@ y=table(444,[96,68,82,79,93,93],rows)
 y=paragraph(y, 'Nav2 NavFn searches a 25 mm grid with repeated wall coordinates. The 0.30 m radius opening at X = 2 m has a 0.65 m planning exclusion radius. Minimum centre distance on the point run was %.3f m. A lookahead controller tracks the plan. Depth residuals steer the camera over the selected seam. No stationary steering changes were recorded.' % data['Point']['opening_clearance'],11)
 weld_note = 'Weld visibility counts frames with any detected bead during tracking and does not alone prove centering'
 if data['Length weld'].get('weld_offset_mm') and data['Ring weld'].get('weld_offset_mm'):
-    weld_note += (f"; true lateral error averaged {data['Length weld']['weld_offset_mm'][0]:.2f} mm "
-                  f"on the length weld and {data['Ring weld']['weld_offset_mm'][0]:.2f} mm on the ring weld.")
+    lw_off = data['Length weld']['weld_offset_mm']
+    rw_off = data['Ring weld']['weld_offset_mm']
+    weld_note += (f"; true lateral error averaged {lw_off[0]:.2f} mm (max {lw_off[1]:.2f} mm) "
+                  f"on the length weld and {rw_off[0]:.2f} mm (max {rw_off[1]:.2f} mm) on the ring weld.")
 else:
     weld_note += '.'
 y=paragraph(y, 'Goal error uses surface distance at the last 10 Hz sample. ' + weld_note + ' Coverage counts 1 cm cells under an 8 × 10 cm camera footprint on the estimated path. The brief gives no square bounds, so the test uses X = 0.8–1.3 m and arc = ±0.25 m. A single strip covers only part of this square.',11)
