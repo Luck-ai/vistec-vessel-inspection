@@ -46,7 +46,7 @@ def review(estimate, original, driver, capture):
         other = next(r for r in survey.records if r is not accepted)
         select(accepted)
         show('Scripted review   /   Compare the automatic trace with the saved image.', 36)
-        click(ui.review_buttons[0], 'Accept the first finding.')
+        click(ui.review_buttons[0], 'Accept finding #02 (first along the floor weld).')
         show('Accepted   /   The confirmed finding turns green on both maps.')
         select(other)
         click(ui.edit_buttons[0], 'Correct a second finding by redrawing its centreline.')

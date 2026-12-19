@@ -253,6 +253,9 @@ class Console(W.QWidget):
         self.editing = False
         self.line = []
         self.list.clearSelection()
+        driver = getattr(self.node, 'driver', None)
+        if getattr(driver, 'status', None) == 'Paused for tracing':
+            driver.status = 'Ready'
         self.note.setText('Live camera')
         self.refresh()
 
@@ -293,6 +296,9 @@ class Console(W.QWidget):
     def decide(self, status):
         self.node.survey.review(self.selected, status)
         self.editing = False
+        driver = getattr(self.node, 'driver', None)
+        if getattr(driver, 'status', None) == 'Paused for tracing':
+            driver.status = 'Ready'
         self.note.setText(f"Crack {self.selected['id']} • {status}")
         self.refresh()
 

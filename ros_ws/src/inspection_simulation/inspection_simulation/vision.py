@@ -50,8 +50,13 @@ def traces(rgb):
         span = np.ptp(t)
         if size/span > 12:
             continue
-        order = pixels[t.argsort()]
-        line = np.array([p.mean(axis=0) for p in np.array_split(order, int(span/6))])
+        idx = t.argsort()
+        ts = t[idx]
+        order = pixels[idx]
+        bins = [p.mean(axis=0) for p in np.array_split(order, max(2, int(span/6)))]
+        start = order[ts <= ts[0] + 1.5].mean(axis=0)
+        end = order[ts >= ts[-1] - 1.5].mean(axis=0)
+        line = np.array([start, *bins, end])
         yield line, min(x, y, gray.shape[1]-x-w, gray.shape[0]-y-h) > 2
 
 

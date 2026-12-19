@@ -105,7 +105,7 @@ Install Ubuntu's `python3-psutil` package for this optional Linux benchmark. Fro
 ROS_DOMAIN_ID=143 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tools/benchmark.py
 ```
 
-This starts a separate ROS launch with an offscreen inspector and a temporary review directory. It requests a length weld when ready, samples the launch process and its children about once per second until completion and writes [benchmark.json](results/benchmark.json). The file includes process names and all samples. Run `python3 tools/report.py` to refresh the report. The checked-in measurement covers a laptop run with the simulator, two state publishers and Qt. A separate replay ran during part of this test. CPU percentages use one logical CPU as 100%. Proportional set size (PSS) apportions shared pages, while summed resident set size (RSS) counts shared pages multiple times. Neither metric accounts for all system memory. The Jetson still needs its own test.
+This starts a separate ROS launch with an offscreen inspector and a temporary review directory. It requests a length weld when ready, samples the launch process and its children about once per second until completion and writes [benchmark.json](results/benchmark.json). The file includes process names and all samples. Run `python3 tools/report.py` to refresh the report. The checked-in measurement covers an isolated laptop run with the simulator, two state publishers and Qt. CPU percentages use one logical CPU as 100%. Proportional set size (PSS) apportions shared pages, while summed resident set size (RSS) counts shared pages multiple times. Neither metric accounts for all system memory. The Jetson still needs its own test.
 
 ## Scope and assumptions
 

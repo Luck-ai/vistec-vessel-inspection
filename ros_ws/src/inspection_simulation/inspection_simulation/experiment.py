@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from .localization import Estimate
-from .motion import Motion
+from .motion import MAX_STEER_PER_M, Motion, WHEEL_RADIUS
 from .navigation import Driver, LONG, RING
 from .optics import Camera, lidar
 from .samples import sample
@@ -30,7 +30,9 @@ def drive(mode, goal=None, seed=42, slip=.03, survey=None, callback=None):
         t = tick*dt
         prev = copy(m)
         m.step(*command, dt, slip)
-        violations += int(m.spin == prev.spin and m.steering != prev.steering)
+        d_steer = abs(m.steering - prev.steering)
+        d_roll = abs(m.spin - prev.spin) * WHEEL_RADIUS
+        violations += int(d_steer > MAX_STEER_PER_M * d_roll + 1e-9)
         angles, rates, acc, gyro, vel = sample(m, prev, dt, vel, rng, True)
         e.encoders(angles[::2], rates[1::2], dt)
         e.imu(acc, gyro, dt)

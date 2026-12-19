@@ -55,6 +55,12 @@ def track_error(log, index):
     return [100*error.mean(), np.degrees(abs(log[:, index+2])).mean()]
 
 
+def roll_error(log, index):
+    diff = log[:, index+1]/RADIUS - log[:, 2]
+    err = np.degrees(np.abs(np.arctan2(np.sin(diff), np.cos(diff))))
+    return [float(err.mean()), float(err.max())]
+
+
 summary = {}
 all_records = []
 for i, label in enumerate(['Point', LONG, RING, 'Revisit']):
@@ -65,6 +71,7 @@ for i, label in enumerate(['Point', LONG, RING, 'Revisit']):
         goal = review(*length_run, lambda panel, count: grab(count, panel=panel))
     log, e, survey, driver, violations = drive(label, goal, seed=42+i, callback=record)
     assert driver.status in ['Weld complete', 'Arrived'], driver.status
+    ui.note.setText(f'{label}   /   Simulation  {log[-1, 0]:.1f} s   /   6× speed')
     grab(24, key+'.png')
     if label in (LONG, RING):
         ui.pick(ui.list.item(ui.list.count()-1))
@@ -83,8 +90,19 @@ for i, label in enumerate(['Point', LONG, RING, 'Revisit']):
             all_records.append(item)
     # End error from final sampled true pose and planned axle goal.
     hit = log[:, 10] > 0
+    if hit.any() and label == LONG:
+        lat = np.abs(np.arctan2(np.sin(log[hit, 2]), np.cos(log[hit, 2]))*RADIUS)*1000
+        weld_offset_mm = [float(lat.mean()), float(lat.max())]
+    elif hit.any() and label == RING:
+        lat = np.abs(log[hit, 1]-3.39)*1000
+        weld_offset_mm = [float(lat.mean()), float(lat.max())]
+    else:
+        weld_offset_mm = None
     sq = survey.covered[np.arange(-25, 25) % 754, 80:130]
     summary[label] = dict(wheel=track_error(log, 6), fused=track_error(log, 3),
+                          wheel_roll_deg=roll_error(log, 6),
+                          fused_roll_deg=roll_error(log, 3),
+                          weld_offset_mm=weld_offset_mm,
                           goal_cm=100*distance((log[-1, 1], RADIUS*log[-1, 2]), driver.goal),
                           seen=100*log[hit, 9].mean() if hit.any() else None,
                           duration=log[-1, 0], steering_violations=violations,

@@ -39,7 +39,10 @@ class Survey:
                     item = measure(line, depth, pos)
                 except ValueError:
                     continue
-                old = next((r for r in self.records if distance(
+                if any(r['status'] == 'rejected' and distance(
+                        (r['x'], r['u']), (item['x'], item['u'])) < .015 for r in self.records):
+                    continue
+                old = next((r for r in self.records if r['status'] != 'rejected' and distance(
                     (r['x'], r['u']), (item['x'], item['u'])) < .05), None)
                 quality = item['length_mm'] + (100 if whole else 0)
                 if old and (old['status'] != 'pending' or old['quality'] >= quality):

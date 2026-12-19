@@ -61,8 +61,8 @@ class Estimate:
             self.gravity = a
             if self.ready:
                 residual = remainder(a-self.u/RADIUS, 2*pi)
-                if abs(residual) < .07:
-                    self.u += RADIUS*.055*residual
+                if abs(residual) < .35:
+                    self.u += RADIUS*.055*max(-.07, min(.07, residual))
 
     def scan(self, points, now):
         if self.gravity is None:
@@ -74,15 +74,33 @@ class Estimate:
         if len(observed) < 32:
             return
         fix = float(np.median(observed))
-        keep = np.abs(observed-fix) < .04
-        if keep.sum() < 30 or not 0 < fix < 6:
+        y_ends = y[ends]
+        # Wide coarse band keeps tilted end-cap returns up to ~12 deg yaw.
+        coarse = np.abs(observed - fix) < .25
+        if coarse.sum() < 30:
             return
-        # Estimate orientation from the end-plane slope in the sensor frame.
-        lateral = y[ends][keep]
-        lateral = lateral-lateral.mean()
-        if lateral @ lateral < 1:
+        y_mean = y_ends[coarse].mean()
+        lat0 = y_ends[coarse] - y_mean
+        if lat0 @ lat0 < 1:
             return
-        heading = atan2(-lateral @ observed[keep], lateral @ lateral)
+        c0 = observed[coarse].mean()
+        slope = float((lat0 @ (observed[coarse] - c0)) / (lat0 @ lat0))
+        resid = observed - (c0 + slope * (y_ends - y_mean))
+        keep = np.abs(resid) < .04
+        if keep.sum() < 30:
+            return
+        # Estimate orientation and y=0 depth from the refined end-plane line.
+        y_keep = y_ends[keep]
+        obs_keep = observed[keep]
+        lateral = y_keep - y_keep.mean()
+        denom = lateral @ lateral
+        if denom < 1:
+            return
+        slope = float((lateral @ obs_keep) / denom)
+        fix = float(np.mean(obs_keep - slope * y_keep))
+        if not 0 < fix < 6:
+            return
+        heading = atan2(-slope, 1.0)
         if not self.ready:
             self.x, self.u, self.yaw = fix, self.gravity*RADIUS, heading
             self.wheel[:] = (self.x, self.u, self.yaw)

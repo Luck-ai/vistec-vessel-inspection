@@ -8,6 +8,7 @@ AXLE_RADIUS = 1.1479  # distance from tank centreline to base_link in Blender
 WHEEL_RADIUS = 0.045
 MAX_SPEED = 0.05
 STEER_RATE = pi / 2  # radians per second, illustrative
+MAX_STEER_PER_M = 250.0  # rad of steering per metre of wheel travel
 CLEARANCE = 0.27  # enclosing radius of the robot, including camera
 
 
@@ -42,7 +43,8 @@ class Motion:
         if abs(delta) > pi / 2:
             delta -= pi if delta > 0 else -pi
             speed = -speed
-        turn = max(-STEER_RATE * dt, min(STEER_RATE * dt, delta))
+        limit = min(STEER_RATE * dt, MAX_STEER_PER_M * abs(speed) * dt)
+        turn = max(-limit, min(limit, delta))
         direction = self.steering + turn / 2
         distance = speed * dt * (1 - slip)
         depth = self.depth + distance * cos(direction)

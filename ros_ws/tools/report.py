@@ -133,7 +133,13 @@ for label in drives:
     r = data[label]
     rows.append([label]+[f"{r[method][index]:.3f}" for index in [0, 1] for method in ['wheel','fused']])
 y = table(500, [126, 103, 99, 94, 89], rows)
-y = paragraph(y, 'Each value is a time mean over 10 Hz samples. Position uses 3D axle-centre distance. Heading is absolute yaw error relative to +X on the wall. All runs meet 10 cm and 5° in this model. Fixed yaw makes the heading test unusually easy. The full ring still changes roll through 360°.')
+p2_note = 'Each value is a time mean over 10 Hz samples. Position uses 3D axle-centre distance. Heading is absolute yaw error relative to +X on the wall. All runs meet 10 cm and 5° in this model. Fixed yaw makes the heading test unusually easy. The full ring still changes roll through 360°.'
+ring_data = data['Ring weld']
+if 'wheel_roll_deg' in ring_data and 'fused_roll_deg' in ring_data:
+    p2_note += (f" On the full ring, wheel-only roll error averaged "
+                f"{ring_data['wheel_roll_deg'][0]:.2f}° (max {ring_data['wheel_roll_deg'][1]:.1f}°) "
+                f"versus {ring_data['fused_roll_deg'][0]:.2f}° fused.")
+y = paragraph(y, p2_note)
 y = paragraph(y, 'The known radius, length and clean planar ends strongly constrain the solution. Averaging many independent rays suppresses noise. The very small simulated errors will not transfer directly to a vessel with curved heads, correlated errors or missing end returns. Mapping is model-assisted, with no general loop-closure system.')
 finish(y)
 page(3, 'Navigation and inspection coverage')
@@ -146,7 +152,13 @@ for label in drives:
                  f"{r['square']:.1f}%", '—' if r['seen'] is None else f"{r['seen']:.1f}%"])
 y=table(444,[96,68,82,79,93,93],rows)
 y=paragraph(y, 'Nav2 NavFn searches a 25 mm grid with repeated wall coordinates. The 0.30 m radius opening at X = 2 m has a 0.65 m planning exclusion radius. Minimum centre distance on the point run was %.3f m. A lookahead controller tracks the plan. Depth residuals steer the camera over the selected seam. No stationary steering changes were recorded.' % data['Point']['opening_clearance'],11)
-y=paragraph(y, 'Goal error uses surface distance at the last 10 Hz sample. Weld visibility counts frames with a detected bead during tracking. Coverage counts 1 cm cells under an 8 × 10 cm camera footprint on the estimated path. The brief gives no square bounds, so the test uses X = 0.8–1.3 m and arc = ±0.25 m. A single strip covers only part of this square.',11)
+weld_note = 'Weld visibility counts frames with any detected bead during tracking and does not alone prove centering'
+if data['Length weld'].get('weld_offset_mm') and data['Ring weld'].get('weld_offset_mm'):
+    weld_note += (f"; true lateral error averaged {data['Length weld']['weld_offset_mm'][0]:.2f} mm "
+                  f"on the length weld and {data['Ring weld']['weld_offset_mm'][0]:.2f} mm on the ring weld.")
+else:
+    weld_note += '.'
+y=paragraph(y, 'Goal error uses surface distance at the last 10 Hz sample. ' + weld_note + ' Coverage counts 1 cm cells under an 8 × 10 cm camera footprint on the estimated path. The brief gives no square bounds, so the test uses X = 0.8–1.3 m and arc = ±0.25 m. A single strip covers only part of this square.',11)
 y=paragraph(y, 'The controller stops on stale measurements (0.7 s), a missing seam (0.6 s) or insufficient progress (3 s). The operator must resolve the cause and restart the mission.',11)
 finish(y)
 page(4, 'Crack detection and inspector review')
@@ -156,7 +168,7 @@ rows = [['Precision', 'Recall', 'Position MAE', 'Length MAE'],
          f"{det['position_mm']:.2f} mm", f"{det['length_mm']:.2f} mm"]]
 y = table(90,[118,118,139,136],rows)
 y = block(y, 'Detector and measurement', 'An OpenCV connected-component detector selects narrow dark regions in the RGB image. It needs no training data. Ordering pixels along the dominant axis and averaging short sections gives a centreline. Registered depth and camera intrinsics convert that trace to wall points. Summed 3D segment lengths give size. The camera centre is 0.21 m forward of the axle centre.')
-y = block(y, 'Evaluation method', 'The two weld drives share one scoring pool. Views within 50 mm are merged, preferring fully visible traces. Each candidate can match one unused reference within 30 mm. All 12 synthetic cracks count toward recall, including unobserved defects. Errors use matched pairs before review. The missed crack at X ≈ 0.44 m lies ahead of the front cap but behind the first useful length-weld camera footprint. A reverse-facing camera or another pass could improve coverage.')
+y = block(y, 'Evaluation method', 'The two weld drives share one scoring pool. Views within 50 mm are merged, preferring fully visible traces. Distinct cracks closer than 50 mm would merge into one record. Each candidate can match one unused reference within 30 mm. All 12 synthetic cracks count toward recall, including unobserved defects. Errors use matched pairs before review. The missed crack at X ≈ 0.44 m lies between the front cap and the first useful length-weld camera footprint. A reverse-facing camera or another pass could improve coverage.')
 y = block(y, 'Inspector review and return to a crack', 'The inspector selects a saved image, accepts or rejects the detection, redraws the trace, or adds a missed crack. Confirmed records export to CSV with XYZ, length, image, time and status. Revisit offsets the robot goal so the camera returns to the defect. A separate run returned to the detection near X = 0.98 m. The demo uses scripted decisions on temporary copies. Detection scores precede review.')
 y = block(y, 'Expected failure modes', 'Glare may hide dark defects. Shadows, scratches and soot can mimic cracks. A single principal axis also loses branching detail. Test on held-out vessels under varied lighting, record rejected regions as hard negatives and use corrected traces as segmentation labels. Split by vessel before training. Thin cracks, marker localization and real defect detection require separate validation.')
 y = block(y, 'References and reproducibility', 'Task 1 of the VISTEC navigation internship brief. N. Chitsiriparat et al., “Automated Weld Seam Detection and 3D Map Integration for Industrial Vessel Inspection Using Depth Cameras and 3D LiDAR,” IROS 2026, DOI 10.1109/IROS61738.2026.11776559. The reported scores here come from tools/evaluate.py and results/metrics.json. The weld detector uses normalized local depth contrast and a consensus line fit.')
@@ -213,7 +225,7 @@ fig.savefig(chart, format='png', dpi=160)
 plt.close(fig)
 pdf.drawImage(ImageReader(chart), left, 842-y-206, width, 206)
 caption(y+222, 'Figure 4. Processor and memory use during the length weld inspection.')
-y = block(y+254, 'Measurement scope', 'The sample includes ros2 launch, both state publishers, the simulator and the Qt inspector rendered offscreen. RViz was disabled. The separate replay and video encoder ran concurrently for part of the test and were excluded from the totals. PSS divides shared pages among processes. Summing RSS counts some pages more than once.')
+y = block(y+254, 'Measurement scope', 'The sample includes ros2 launch, both state publishers, the simulator and the Qt inspector rendered offscreen. RViz was disabled. No other simulation or encoder ran concurrently during this measurement. PSS divides shared pages among processes. Summing RSS counts some pages more than once.')
 y = block(y, 'Limitations', 'These figures describe one simulated mission. Startup, short spikes between samples, real sensor drivers and GPU use are outside this measurement. Before deploying on the 16 GB Jetson Orin NX, repeat the test with onboard drivers and check camera frame rate, control deadlines and memory over longer runs.')
 y = paragraph(y, 'Reproduce with tools/benchmark.py in a dedicated ROS domain. The individual samples and process list are in results/benchmark.json.', 10.5)
 finish(y)

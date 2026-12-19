@@ -76,9 +76,11 @@ def test_inspector(tmp_path):
     assert len(survey.records) == 1
     rec = survey.records[0]
     assert rec['length_mm'] == pytest.approx(67., abs=6.)
+    driver = Driver()
     requests = []
-    node = SimpleNamespace(survey=survey, e=Estimate(), driver=Driver(),
-                           stop=lambda *args: None, go=lambda *args: requests.append(args))
+    node = SimpleNamespace(survey=survey, e=Estimate(), driver=driver,
+                           stop=lambda reason='Stopped': driver.stop(reason),
+                           go=lambda *args: requests.append(args))
     ui = Console(node)
     ui.show()
     app.processEvents()
@@ -87,14 +89,21 @@ def test_inspector(tmp_path):
     assert len(survey.export().read_text().splitlines()) == 1
     ui.decide('accepted')
     ui.edit(False)
+    assert node.driver.status == 'Paused for tracing'
     ui.line = [(20, 50), (40, 60), (42, 90)]
     ui.commit()
     assert rec['status'] == 'corrected'
+    assert node.driver.status == 'Ready'
     ui.revisit()
     assert requests[-1][0] == 'Revisit'
     ui.edit(True)
+    assert node.driver.status == 'Paused for tracing'
+    ui.live()
+    assert node.driver.status == 'Ready'
+    ui.edit(True)
     ui.line = [(15, 50), (41, 70)]
     ui.commit()
+    assert node.driver.status == 'Ready'
     ui.close()
     again = Survey(tmp_path)
     assert np.array_equal(again.get_frame(again.records[0])[0], rgb)
@@ -133,3 +142,22 @@ def test_marker_persistence():
     assert not repeated(None, box)
     assert not repeated(box, (70, 330, 120, 68))
     assert repeated(box, (195, 114, 180, 73))
+
+
+def test_rejected_suppression_radius():
+    survey = Survey()
+    rgb, depth = camera().render(Motion(.77), np.random.default_rng(2), True)
+    survey.observe(rgb, depth, (.77, 0.), 0.)
+    assert len(survey.records) == 1
+    survey.review(survey.records[0], 'rejected')
+    # Same position and within 15 mm remain suppressed.
+    survey.observe(rgb, depth, (.77, 0.), 1.)
+    survey.observe(rgb, depth, (.78, 0.), 2.)
+    assert len(survey.records) == 1
+    # A distinct detection 30 mm away is still recorded.
+    survey.observe(rgb, depth, (.80, 0.), 3.)
+    assert len(survey.records) == 2
+    assert survey.records[1]['status'] == 'pending'
+    # Active records still deduplicate within 50 mm.
+    survey.observe(rgb, depth, (.82, 0.), 4.)
+    assert len(survey.records) == 2
