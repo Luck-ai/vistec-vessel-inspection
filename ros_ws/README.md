@@ -4,7 +4,7 @@ This reference implements Task 1 on the cylindrical wall. It runs without Blende
 
 ## Requirements
 
-Use ROS 2 Jazzy Desktop on Ubuntu 24.04 with colcon, a C++ compiler, Nav2 NavFn, Xacro, Python OpenCV, NumPy and PyQt5. With rosdep configured, resolve package dependencies from this directory with `rosdep install --from-paths src --ignore-src -r -y`. Install FFmpeg, Matplotlib, DejaVu fonts and python3-reportlab for the demo and PDF. The local Jazzy environment has all of these.
+Use ROS 2 Jazzy Desktop on Ubuntu 24.04 with colcon, a C++ compiler, Nav2 NavFn, Xacro, Python OpenCV, NumPy and PyQt5. With rosdep configured, resolve package dependencies from this directory with `rosdep install --from-paths src --ignore-src -r -y`. Install FFmpeg, Matplotlib, DejaVu fonts and python3-reportlab for the demo and PDF. To reproduce the report typography, install Times New Roman or set `TIMES_NEW_ROMAN_DIR` to the directory containing its regular, bold and italic font files. The generator falls back to Liberation Serif when Times New Roman is unavailable.
 
 ## Run
 
