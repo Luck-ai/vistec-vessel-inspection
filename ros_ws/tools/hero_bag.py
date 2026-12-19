@@ -12,8 +12,8 @@ from rclpy.serialization import deserialize_message
 from sensor_msgs.msg import CameraInfo, Image
 
 
-def members(path):
-    """Yield only database members whose bytes and data descriptors are available."""
+def members(path, recover_prefix=False):
+    """Skip incomplete members unless explicitly recovering a truncated stored DB."""
     if path.is_dir():
         for file in sorted(path.rglob('*.db3')):
             yield from members(file)
@@ -38,6 +38,9 @@ def members(path):
             if flags & 1 or (flags & 8 and not size):
                 raise ValueError('Unknown member size or encryption. Supply an extracted bag.')
             if pos+size > end:
+                if (recover_prefix and name.endswith('.db3') and method == zipfile.ZIP_STORED
+                        and raw == size and end-pos >= 4096):
+                    yield path, Path(name).name, pos, size
                 return
             f.seek(pos+size)
             if flags & 8:
@@ -62,8 +65,12 @@ def database(path, name, offset, size):
     else:
         import apsw
 
+        available = path.stat().st_size-offset
+
         class Slice(apsw.VFSFile):
             def xRead(self, amount, at):
+                if at+amount > available and available < size:
+                    raise EOFError('Read beyond downloaded database prefix')
                 return super().xRead(max(0, min(size-at, amount)), offset+at)
 
             def xFileSize(self):
@@ -113,3 +120,29 @@ def index(db):
 
 def payload(db, i):
     return db.execute('select data from messages where id=?', (i,)).fetchone()[0]
+
+
+def prefix_index(db):
+    """Scan in insertion order. Force SQLite to read every camera blob before accepting it."""
+    topics = {n: i for i, n in db.execute('select id,name from topics')}
+    color = topics['/camera/color/image_raw']
+    depth = topics['/camera/depth/image_raw']
+    calibration = topics['/camera/depth/camera_info']
+    frames = {color: [], depth: []}
+    info = None
+    try:
+        for i, topic, stamp, data in db.execute(
+                'select id,topic_id,timestamp,data from messages where topic_id in (?,?,?) '
+                'order by id', (color, depth, calibration)):
+            if topic == calibration:
+                if info is None:
+                    info = deserialize_message(data, CameraInfo)
+            else:
+                frames[topic].append((i, stamp))
+    except EOFError:
+        pass
+    if info is None or not all(frames.values()):
+        raise ValueError('No usable camera streams in available prefix')
+    for stream in frames.values():
+        stream.sort(key=lambda row: row[1])
+    return frames[color], frames[depth], info

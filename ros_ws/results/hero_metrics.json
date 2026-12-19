@@ -43,5 +43,15 @@
     "marker_frames": 56,
     "persistent": 50,
     "paired": 1239
+  },
+  "cirdefect2": {
+    "total": 1336,
+    "fitted": 1187,
+    "vertical": 1184,
+    "old_vertical": 23,
+    "marker_frames": 44,
+    "persistent": 37,
+    "paired": 1335,
+    "missing_bytes": 3952640
   }
 }

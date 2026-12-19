@@ -95,19 +95,29 @@ OPENBLAS_NUM_THREADS=1 python3 tools/evaluate.py
 python3 tools/report.py
 ```
 
-The replay runs locally at fixed timesteps without ROS transport. It renders the real Qt console offscreen and encodes the four drives into an accelerated MP4. The CSV trajectories contain the exact simulator state only for scoring. The map array stores XYZ in metres. Review decisions in the interface test use temporary data only. The demo leaves actual decisions pending.
+The replay runs locally at fixed timesteps without ROS transport. It renders the real Qt console offscreen and encodes the four drives into an accelerated MP4. The CSV trajectories contain the exact simulator state only for scoring. The map array stores XYZ in metres. At 1:30 the demo switches to a scripted review of copies of the length-weld records. It accepts one finding, redraws a second trace with eight sampled points, checks both CSV rows, and uses the Revisit button’s goal in the fourth drive. The temporary files are discarded. Scores use the original detections before any edits.
+
+## Measure live CPU and RAM
+
+Install Ubuntu's `python3-psutil` package for this optional Linux benchmark. From the sourced workspace, choose an unused local ROS domain, then run
+
+```bash
+ROS_DOMAIN_ID=143 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST python3 tools/benchmark.py
+```
+
+This starts a separate ROS launch with an offscreen inspector and a temporary review directory. It requests a length weld when ready, samples the launch process and its children about once per second until completion and writes [benchmark.json](results/benchmark.json). The file includes process names and all samples. Run `python3 tools/report.py` to refresh the report. The checked-in measurement covers a laptop run with the simulator, two state publishers and Qt. A separate replay ran during part of this test. CPU percentages use one logical CPU as 100%. Proportional set size (PSS) apportions shared pages, while summed resident set size (RSS) counts shared pages multiple times. Neither metric accounts for all system memory. The Jetson still needs its own test.
 
 ## Scope and assumptions
 
 The estimator uses the given cylindrical dimensions and assumes planar caps, a camera facing the wall and motion parallel to the tank axis or sideways with fixed body heading. The position of the manhole and nominal seam starting coordinates are part of the simulated facility plan. The live scan builds a 5 cm voxel map while the robot localizes. This is model-assisted mapping, without arbitrary-shape SLAM or loop closure. The planner uses the facility plan, so unknown obstacles are outside this version.
 
-The four steer and drive joints use a common crab direction. Yaw commands are ignored. There is no suspension, magnetic physics or end-cap travel. The simulator stops at conservative keep-outs. The LiDAR samples a cylinder and flat caps without welds or self-occlusion. The RGB-D model uses raised weld profiles, projected STL triangles and brightness falloff. Sensor timing and calibration are illustrative. A dark-line detector is evaluated only on synthetic steel. No ROS bag, training, real crack testing or hardware benchmark is included.
+The four steer and drive joints use a common crab direction. Yaw commands are ignored. There is no suspension, magnetic physics or end-cap travel. The simulator stops at conservative keep-outs. The LiDAR samples a cylinder and flat caps without welds or self-occlusion. The RGB-D model uses raised weld profiles, projected STL triangles and brightness falloff. Sensor timing and calibration are illustrative. A dark-line detector is evaluated only on synthetic steel. The simulation scores exclude real recordings. No training, real crack testing or Jetson benchmark is included.
 
 ## Real HERO camera recordings
 
 The simulator and real-data replay share the raised-weld detector in `ridge.py`. It tests each row relative to the steel on both sides of the weld. It fits a line through consistent responses, rejecting gaps and large depth jumps. It checks both orientations. Only the simulation converts image offsets into motion. The real data has a different camera mount and the SQLite bags lack steering/drive encoders.
 
-The following commands assume a sourced ROS workspace and the current working directory `ros_ws`. ROS 2 deserializes camera images from the SQLite bag. Pass a single DB3, a folder containing DB3 files, the stored HERO ZIP, or its growing .part file. A partial ZIP reader processes only whole members already present at startup and never modifies the archive. It expects the specific uncompressed ZIP64 layout from SharePoint. Only read trusted recordings. ZIP reads use optional APSW, installed locally in .hero-deps on this machine. For an extracted DB3 the standard SQLite module suffices.
+The following commands assume a sourced ROS workspace and the current working directory `ros_ws`. ROS 2 deserializes camera images from the SQLite bag. Pass a single DB3, a folder containing DB3 files, the stored HERO ZIP, or its growing .part file. By default the ZIP reader processes only whole members already present at startup and never modifies the archive. It expects the specific uncompressed ZIP64 layout from SharePoint. Only read trusted recordings. ZIP reads use optional APSW, installed locally in .hero-deps on this machine. For an extracted DB3 the standard SQLite module suffices.
 
 ```bash
 # Only on a fresh machine for direct ZIP access
@@ -117,6 +127,12 @@ export PYTHONPATH="$PWD/.hero-deps:$PYTHONPATH"
 python3 tools/hero_replay.py ~/Downloads/HERO_MAP.zip --stride 1 --markers
 python3 tools/score_hero.py
 python3 tools/report.py
+```
+
+The local HERO_MAP ZIP ends inside cirdefect2. The first four databases and their metadata passed ZIP CRC checks. To reproduce the partial fifth run, run the command below before scoring. It scans messages in database order and stops at the first unavailable page. A partial recording has a `missing_bytes` field in the metrics. This counts missing database bytes only. The archive may also lack later files. An intact replacement can be replayed directly using its DB3 path with the same output directory to replace the partial scores.
+
+```bash
+python3 tools/hero_replay.py ~/Downloads/HERO_MAP.zip --only cirdefect2 --recover-prefix --stride 1 --markers --video
 ```
 
 For an active download replace the ZIP path with `~/Downloads/HERO_MAP*zip.part`. Run again as new members finish. Use `--only cirdefect1 --stride 1 --markers --video` for a local side-by-side MP4 with the RGB marker and depth line overlays. The video shows matched frames at 24 fps for review. Add `--ros` to send the side-by-side image to /hero/preview and JSON measurements to /hero/weld. The replay never publishes movement commands. Exact camera header timestamps pair RGB and depth, including a two-frame search on either side. Only the depth panel receives the fitted line because image registration has not been verified.

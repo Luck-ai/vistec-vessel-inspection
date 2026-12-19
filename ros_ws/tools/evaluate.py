@@ -15,6 +15,7 @@ from inspection_simulation.survey import Survey
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from inspection_simulation.window import application, Console, G
+from review_demo import review
 
 root = Path(__file__).resolve().parents[1]
 out = root/'results'
@@ -27,10 +28,11 @@ video = subprocess.Popen([
     stdin=subprocess.PIPE)
 
 
-def grab(repeat=1, save=None):
-    ui.refresh()
+def grab(repeat=1, save=None, panel=None):
+    panel = ui if panel is None else panel
+    panel.refresh()
     app.processEvents()
-    pix = ui.grab()
+    pix = panel.grab()
     if save:
         pix.save(str(out/save))
     frame = pix.toImage().scaled(1160, 780).convertToFormat(G.QImage.Format_RGB888)
@@ -60,8 +62,7 @@ for i, label in enumerate(['Point', LONG, RING, 'Revisit']):
     key = label.split()[0].lower()
     goal = (2.65, 3.12)
     if label == 'Revisit':
-        target = min(all_records, key=lambda r: abs(r['x']-.98))
-        goal = (target['x']-.21, target['u'])
+        goal = review(*length_run, lambda panel, count: grab(count, panel=panel))
     log, e, survey, driver, violations = drive(label, goal, seed=42+i, callback=record)
     assert driver.status in ['Weld complete', 'Arrived'], driver.status
     grab(24, key+'.png')
@@ -69,6 +70,8 @@ for i, label in enumerate(['Point', LONG, RING, 'Revisit']):
         ui.pick(ui.list.item(ui.list.count()-1))
         ui.note.setText('Review example   /   Automatic trace • pending inspector decision')
         grab(36)
+    if label == LONG:
+        length_run = (e, survey, driver)
     ui.hide()
     np.savetxt(out/(key+'.csv'), log, fmt='%.7f', delimiter=',',
                header='seconds,true_depth,true_roll,fused_depth,fused_arc,fused_heading,'

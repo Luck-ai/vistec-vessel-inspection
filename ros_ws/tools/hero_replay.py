@@ -10,7 +10,7 @@ import time
 import cv2
 import numpy as np
 
-from hero_bag import database, decode, index, members, payload
+from hero_bag import database, decode, index, members, payload, prefix_index
 from inspection_simulation.ridge import detect, marker, repeated
 from inspection_simulation.vision import old_welds, LONG
 
@@ -58,7 +58,11 @@ def replay(member, args, node=None):
     result = args.output/name
     result.mkdir(exist_ok=True, parents=True)
     with database(*member) as db:
-        colors, depths, k = index(db)
+        path, _, offset, size = member
+        missing = max(0, offset+size-path.stat().st_size)
+        if missing:
+            print(f'Partial recording, missing {missing} database bytes', flush=True)
+        colors, depths, k = prefix_index(db) if missing else index(db)
         previous = None
         last_target = -100
         last_box = None
@@ -131,7 +135,8 @@ def replay(member, args, node=None):
             table = csv.DictWriter(file, fieldnames=list(rows[0]))
             table.writeheader()
             table.writerows(rows)
-        summary = dict(recording=name, marker_frames=target_count if args.markers else None,
+        summary = dict(recording=name, missing_bytes=missing,
+                       marker_frames=target_count if args.markers else None,
                        persistent=sum(r["persistent"] for r in rows),
                        paired=sum(r["rgb_matched"] for r in rows), total=len(depths), sampled=len(rows),
                        fitted=sum(bool(r['axis']) for r in rows),
@@ -147,6 +152,8 @@ def main():
     parser.add_argument('path', type=Path, help='SQLite file, bag directory or HERO ZIP/.part')
     parser.add_argument('--output', type=Path, default=Path('hero-output'))
     parser.add_argument('--stride', type=int, default=10)
+    parser.add_argument('--recover-prefix', action='store_true',
+                        help='Include readable camera data from the final truncated ZIP member')
     parser.add_argument('--video', action='store_true', help='Save 24 fps review video')
     parser.add_argument('--markers', action='store_true', help='Screen RGB for dark tape targets')
     parser.add_argument('--only', default='', help='Filter by a substring such as cir2')
@@ -158,7 +165,7 @@ def main():
     if args.markers and args.stride != 1:
         parser.error('Use --stride 1 with --markers to check consecutive frames')
     cv2.setNumThreads(1)
-    sources = [m for m in members(args.path) if args.only in m[1]]
+    sources = [m for m in members(args.path, args.recover_prefix) if args.only in m[1]]
     if not sources:
         parser.error('No complete matching recording yet')
     publish = None

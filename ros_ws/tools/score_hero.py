@@ -1,4 +1,4 @@
-"""Summarize complete replays and compare against the small visual spot check."""
+"""Summarize full-stride replays and compare against the small visual spot check."""
 
 import csv
 import json
@@ -7,7 +7,7 @@ from statistics import mean
 
 root = Path(__file__).resolve().parents[1]
 stats = {}
-for key in ['cir1', 'cir2', 'cir3', 'cirdefect1']:
+for key in ['cir1', 'cir2', 'cir3', 'cirdefect1', 'cirdefect2']:
     folder = next((root/'hero-output').glob(f'livox_record_{key}1970*'), None)
     if folder is None or not (folder/'summary.json').exists():
         continue
@@ -16,6 +16,8 @@ for key in ['cir1', 'cir2', 'cir3', 'cirdefect1']:
         raise ValueError('Replay with --stride 1 before scoring')
     stats[key] = {k: meta.get(k) for k in ['total', 'fitted', 'vertical', 'old_vertical',
                                              'marker_frames', 'persistent', 'paired']}
+    if meta.get('missing_bytes'):
+        stats[key]['missing_bytes'] = meta['missing_bytes']
     if key != 'cir3':
         continue
     with (folder/'welds.csv').open() as f:

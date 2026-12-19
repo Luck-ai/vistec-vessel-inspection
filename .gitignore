@@ -9,3 +9,9 @@ __pycache__/
 
 .hero-deps/
 hero-output/
+
+# Local study notes and raw recordings
+ros_ws/results/Vessel_inspection_guide.docx
+*.db3
+*.mcap
+HERO_MAP*.zip*

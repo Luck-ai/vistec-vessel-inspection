@@ -55,7 +55,7 @@ def page(i, title):
     pdf.setStrokeColor(HexColor('#bed3d6'))
     pdf.line(42, 50, 553, 50)
     text(42, 814, 'Task 1     /     Reference implementation', 8.5, 'D', muted)
-    text(516, 814, f'{i} / 5', 9, 'B', teal)
+    text(516, 814, f'{i} / 6', 9, 'B', teal)
 
 
 def paragraph(y, body, size=10.5):
@@ -89,7 +89,7 @@ def finish(y):
 
 
 page(1, 'Mapping a closed steel cylinder')
-y = paragraph(116, 'Task 1 only. A simulated magnetic robot maps the tank, drives around an opening, follows two welds and returns to a saved crack. Pages 1–4 cover synthetic tests. Page 5 separately evaluates real HERO camera recordings.')
+y = paragraph(116, 'Task 1 only. A simulated magnetic robot maps the tank, drives around an opening, follows two welds and returns to a saved crack. Pages 1–4 cover synthetic tests. Page 5 evaluates HERO recordings. Page 6 measures live ROS resource use.')
 pdf.drawImage(str(root.parent/'robot_preview.png'), 42, 842-408, 390, 244)
 text(444, 213, '6.0 m', 16, 'B', teal)
 text(444, 229, 'Tank depth', 9)
@@ -135,7 +135,7 @@ rows = [['Precision', 'Recall', 'Position MAE', 'Length MAE'],
 y = table(110,[118,118,139,136],rows)
 y = block(y, 'Detector and measurement', 'An OpenCV connected-component detector selects narrow dark regions in the RGB image. It needs no training data. Ordering pixels along the dominant axis and averaging short sections gives a centreline. Registered depth and camera intrinsics convert that trace to wall points. Summed 3D segment lengths give size. The camera centre is 0.21 m forward of the axle centre.')
 y = block(y, 'What was counted', 'The two weld drives share one scoring pool. Views within 50 mm are merged, preferring fully visible traces. Each candidate can match one unused reference within 30 mm. All 12 synthetic cracks count toward recall, including unobserved defects. Errors use matched pairs before review. The missed crack at X ≈ 0.44 m lies ahead of the front cap but behind the first useful length-weld camera footprint. A reverse-facing camera or another pass could improve coverage.')
-y = block(y, 'Human decision and revisit', 'The inspector selects a saved image, accepts or rejects the detection, redraws the trace, or adds a missed crack. Confirmed records export to CSV with XYZ, length, image, time and status. Revisit offsets the robot goal so the camera returns to the defect. A separate run returned to the detection near X = 0.98 m. The replay leaves detections pending and makes no claim of human validation.')
+y = block(y, 'Human decision and revisit', 'The inspector selects a saved image, accepts or rejects the detection, redraws the trace, or adds a missed crack. Confirmed records export to CSV with XYZ, length, image, time and status. Revisit offsets the robot goal so the camera returns to the defect. A separate run returned to the detection near X = 0.98 m. The video scripts review actions on copies. Detection scores precede review.')
 y = block(y, 'Expected failure modes', 'Glare may hide dark defects. Shadows, scratches and soot can mimic cracks. A single principal axis also loses branching detail. Test on held-out vessels under varied lighting, record rejected regions as hard negatives and use corrected traces as segmentation labels. Split by vessel before training. Thin cracks, marker localization and real defect detection require separate validation.')
 y = block(y, 'References and reproducibility', 'Task 1 of the VISTEC navigation internship brief. N. Chitsiriparat et al., “Automated Weld Seam Detection and 3D Map Integration for Industrial Vessel Inspection Using Depth Cameras and 3D LiDAR,” IROS 2026, DOI 10.1109/IROS61738.2026.11776559. The reported scores here come from tools/evaluate.py and results/metrics.json. The weld detector uses normalized local depth contrast and a consensus line fit.')
 finish(y)
@@ -145,19 +145,55 @@ page(5, 'Real camera replay')
 y = paragraph(116, 'VISTEC HERO_MAP recordings provide 640 × 480 BGR images and unsigned 16-bit depth. Camera header timestamps pair the streams. This evaluation replays images offline. No commands are sent to a robot. The navigation and crack results on earlier pages remain simulation-only.')
 y = block(y, 'Adapting to shiny, tilted steel', 'In the real images, highlights obscure parts of the weld and the wall depth varies across the frame. The revised detector samples 21 cross-sections, comparing the centre against steel on either side. It rejects zero returns, large jumps and weak ridges. At least nine consistent centres spanning 32% of the image are needed for a line fit. The system checks both image axes.')
 rows = [['Recording', 'Frames', 'Previous fit', 'New fit', 'New rate']]
-for name in ('cir1', 'cir2', 'cir3', 'cirdefect1'):
+for name in ('cir1', 'cir2', 'cir3', 'cirdefect1', 'cirdefect2'):
     if name not in real:
         continue
     r = real[name]
-    rows.append([name, r['total'], r['old_vertical'], r['vertical'],
+    label = name + ('*' if r.get('missing_bytes') else '')
+    rows.append([label, r['total'], r['old_vertical'], r['vertical'],
                  f"{100*r['vertical']/r['total']:.1f}%"])
 y = table(y-4, [123, 94, 103, 93, 98], rows)
+if any(r.get('missing_bytes') for r in real.values()):
+    y = paragraph(y, '* Partial recording. Only readable depth frames before the ZIP cutoff are counted.', 9)
 y = paragraph(y, 'Counts show frames with a vertical line estimate. They measure output availability. The previous detector required a 320 × 240 input and a provisional depth scale of 0.1 mm/count. The revised fit works in relative depth units. The comparison depends on that unverified baseline scale.', 10)
 check = real['spot_check']
 y = block(y, 'Independent visual check on cir3', f"After development on cir1 and cir2, an AI assistant visually marked 20 evenly spaced depth views of cir3 before comparing predictions. One ambiguous view was excluded. The algorithm returned a line in {check['detected']} of {check['visible']} visible cases and in {check['false']} of {check['absent']} apparent absences. Mean absolute centre discrepancy was {check['mean_px']:.1f} px, with a maximum of {check['maximum_px']:.1f} px. These rough estimates lack independent expert verification.")
-if 'cirdefect1' in real:
-    r = real['cirdefect1']
-    y = block(y, 'Marker review and limits', f"In cirdefect1, {r['marker_frames']} RGB frames contained dark rectangular candidates. Requiring overlap with the previous frame retained {r['persistent']} frames. One target may occur in many frames. Cables and shadows can look similar. No verified crack labels were supplied with these streams. Real crack precision, recall, metric size and global position remain unmeasured.")
+markers = [f"{name} had {r['marker_frames']} candidates and {r['persistent']} repeat hits"
+           for name, r in real.items() if name.startswith('cirdefect')]
+if markers:
+    y = block(y, 'Marker review and limits', '. '.join(markers) + '. Counts are frames. Repeat hits require overlapping dark rectangles in consecutive RGB images. Shadows can trigger hits. No verified crack labels were available. Real crack accuracy, size and location remain unmeasured.')
 y = paragraph(y, 'Reproduction files   /   tools/hero_replay.py, tools/score_hero.py, validation/cir3_reference.csv and results/hero_metrics.json. Raw imagery stays outside the repository.', 9)
+finish(y)
+
+bench = json.loads((out/'benchmark.json').read_text())
+samples = bench['samples']
+cpu, pss, rss = (bench[k] for k in bench['columns'][1:4])
+page(6, 'Live ROS 2 resource use')
+y = paragraph(116, f"One length-weld mission ran for {samples[-1][0]:.1f} s on an {bench['cpu_model']} laptop with {bench['logical_cpus']} logical CPUs. The inspector reported “{samples[-1][-1]}”. The benchmark sampled the running system about once per second from the request through completion.")
+rows = [['Measurement', 'Mean', 'Sampled peak']]
+for title, stat, unit in [('CPU, one logical core = 100%', cpu, '%'),
+                          ('Proportional RAM (PSS)', pss, ' MiB'),
+                          ('Summed resident RAM (RSS)', rss, ' MiB')]:
+    rows.append([title, f"{stat['mean']:.1f}{unit}", f"{stat['peak']:.1f}{unit}"])
+y = table(y, [258, 114, 139], rows)
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout='constrained')
+t = [s[0] for s in samples]
+for ax, index, ylabel, colour in zip(axes, (1, 2), ('CPU (%)', 'PSS (MiB)'), (ink, teal)):
+    ax.plot(t, [s[index] for s in samples], color=colour, lw=1.6)
+    ax.set_ylabel(ylabel)
+    ax.set_ylim(bottom=0)
+    ax.set_xlim(0, t[-1])
+    ax.grid(alpha=.18)
+    ax.spines[['right', 'top']].set_visible(False)
+axes[1].set_xlabel('Elapsed time (s)')
+from io import BytesIO
+from reportlab.lib.utils import ImageReader
+chart = BytesIO()
+fig.savefig(chart, format='png', dpi=160)
+plt.close(fig)
+pdf.drawImage(ImageReader(chart), 42, 842-y-214, 510, 214)
+y = block(y+243, 'Measurement scope', 'The sample includes ros2 launch, both state publishers, the simulator and the Qt inspector rendered offscreen. RViz was disabled. The separate replay and video encoder ran concurrently for part of the test and were excluded from the totals. PSS divides shared pages among processes. Summing RSS counts some pages more than once.')
+y = block(y, 'What the laptop test can establish', 'These figures describe one simulated mission. Startup, short spikes between samples, real sensor drivers and GPU use are outside this measurement. Before deploying on the 16 GB Jetson Orin NX, repeat the test with onboard drivers and check camera frame rate, control deadlines and memory over longer runs.')
+y = paragraph(y, 'Reproduce with tools/benchmark.py in a dedicated ROS domain. The individual samples and process list are in results/benchmark.json.', 9)
 finish(y)
 pdf.save()
